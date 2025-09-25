@@ -4,6 +4,7 @@ import bodyParser from 'body-parser';
 import dotenv from 'dotenv';
 import routes from './routes';
 import { initializeDatabase } from './config/database';
+import path from 'path';
 
 // Load environment variables
 dotenv.config();
@@ -15,6 +16,14 @@ const PORT = process.env.PORT || 3001;
 app.use(cors());
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
+
+// Add quick request logger (debug)
+app.use((req, res, next) => {
+  console.log('REQ -->', req.method, req.originalUrl);
+  next();
+});
+
+app.use(express.static(path.join(__dirname, '../public')));
 
 // Initialize database
 initializeDatabase();

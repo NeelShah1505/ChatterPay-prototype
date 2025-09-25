@@ -16,26 +16,52 @@ export const coinClient = new CoinClient(aptosClient);
  * @returns The new Aptos account
  */
 export function createAptosAccount(): AptosAccount {
-    // Generate a new random account
-    const account = new AptosAccount();
-    return account;
+    // create a fresh random account
+    return new AptosAccount();
 }
 
 /**
- * Create an account from an existing private key
- * @param privateKeyHex Private key in hex format
+ * Create an AptosAccount from a hex private key
+ * @param privateKeyHex private key hex (with or without 0x)
  * @returns AptosAccount
  */
-export function createAccountFromPrivateKey(privateKeyHex: string): AptosAccount {
+export function createAccountFromPrivateKey(privateKeyInput: string): AptosAccount {
+    if (!privateKeyInput) throw new Error('privateKeyHex is required');
+
+    // If stored value is a JSON string/object, try to extract common fields
     try {
-        const account = AptosAccount.fromAptosAccountObject({
-            privateKeyHex
-        });
-        return account;
-    } catch (error) {
-        console.error('Error creating account from private key:', error);
-        throw new Error('Invalid private key format');
+        const parsed = JSON.parse(privateKeyInput);
+        if (parsed && typeof parsed === 'object') {
+            if (parsed.privateKeyHex) privateKeyInput = parsed.privateKeyHex;
+            else if (parsed.private_key) privateKeyInput = parsed.private_key;
+            else if (parsed.privateKey) privateKeyInput = parsed.privateKey;
+        }
+    } catch {
+        // not JSON — continue
     }
+
+    // Normalize: trim and remove 0x prefix if present
+    privateKeyInput = privateKeyInput.trim();
+    if (privateKeyInput.startsWith('0x') || privateKeyInput.startsWith('0X')) {
+        privateKeyInput = privateKeyInput.slice(2);
+    }
+
+    // If someone accidentally stored a combined value (128 hex chars), try last 64 chars
+    if (privateKeyInput.length === 128) {
+        privateKeyInput = privateKeyInput.slice(64);
+    }
+
+    // Validate hex and length (64 hex chars -> 32 bytes)
+    if (!/^[0-9a-fA-F]+$/.test(privateKeyInput) || privateKeyInput.length !== 64) {
+        throw new Error(`Invalid private key format/length (${privateKeyInput.length} hex chars)`);
+    }
+
+    const keyBytes = HexString.ensure(privateKeyInput).toUint8Array();
+    if (keyBytes.length !== 32) {
+        throw new Error(`Invalid private key byte length (${keyBytes.length}), expected 32`);
+    }
+
+    return new AptosAccount(keyBytes);
 }
 
 /**
@@ -136,17 +162,17 @@ export async function transferAPT(
 export async function checkTransactionStatus(txHash: string): Promise<'success' | 'pending' | 'failed'> {
     try {
         const txInfo = await aptosClient.getTransactionByHash(txHash);
-        
+
         // Check if transaction is a UserTransaction with 'success' field
         if ('success' in txInfo && typeof txInfo.success === 'boolean') {
             return txInfo.success ? 'success' : 'failed';
         }
-        
+
         // For pending transactions
         if (txInfo.type === 'pending_transaction') {
             return 'pending';
         }
-        
+
         // Default to checking VM status for other transaction types
         return 'success';
     } catch (error) {

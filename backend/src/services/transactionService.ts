@@ -34,7 +34,7 @@ export async function sendTransaction(
         }
 
         // Execute the transfer
-        const txHash = await transferAPT(senderAccount, receiverAddress, amount);
+        const txHash = await transferAPT(senderAccount.account, receiverAddress, amount);
 
         // Record transaction in database
         await recordTransaction(fromPhone, toPhone, amount, txHash, 'completed');

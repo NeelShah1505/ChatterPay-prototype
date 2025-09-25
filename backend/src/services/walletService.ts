@@ -76,29 +76,26 @@ export async function getWalletByPhone(phone: string): Promise<string | null> {
 }
 
 /**
- * Get account for a phone number (including private key)
- * @param phone The phone number
- * @returns The Aptos account or null if not found
+ * Return an AptosAccount for a given phone (decrypts stored private_key and normalizes)
  */
-export async function getAccountByPhone(phone: string): Promise<AptosAccount | null> {
+export async function getAccountByPhone(phone: string): Promise<{ account: AptosAccount; address: string } | null> {
     return new Promise((resolve, reject) => {
-        db.get('SELECT * FROM users WHERE phone = ?', [phone], (err, row: { private_key: string } | undefined) => {
-            if (err) {
-                return reject(err);
-            }
+        db.get('SELECT phone, aptos_address, private_key FROM users WHERE phone = ?', [phone], (err: any, row: any) => {
+            if (err) return reject(err);
+            if (!row) return resolve(null);
 
-            if (!row) {
-                return resolve(null);
+            let decrypted: string;
+            try {
+                decrypted = decrypt(row.private_key);
+            } catch (e) {
+                return reject(new Error('decrypt_failed'));
             }
 
             try {
-                const privateKey = decrypt(row.private_key);
-                // Create Aptos account from private key
-                const account = new AptosAccount(Buffer.from(privateKey, 'hex'));
-                resolve(account);
-            } catch (error) {
-                console.error('Error getting account:', error);
-                reject(error);
+                const account = createAccountFromPrivateKey(decrypted);
+                return resolve({ account, address: row.aptos_address });
+            } catch (e) {
+                return reject(e);
             }
         });
     });
@@ -116,3 +113,10 @@ export async function getBalance(phone: string): Promise<number> {
     }
     return getAptosBalance(address);
 }
+
+export default {
+    createWallet,
+    getWalletByPhone,
+    getAccountByPhone,
+    getBalance,
+};

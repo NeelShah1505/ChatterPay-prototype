@@ -1,25 +1,37 @@
-import { Schema, model } from 'mongoose';
+import { Model, DataTypes } from 'sequelize';
+import { sequelize } from '../config/database';
 
-const userSchema = new Schema({
+class User extends Model {
+  public phone!: string;
+  public aptos_address!: string;
+  public private_key!: string;
+  public created_at!: Date;
+}
+
+User.init({
   phone: {
-    type: String,
-    required: true,
-    unique: true,
+    type: DataTypes.STRING,
+    allowNull: false,
+    primaryKey: true,
   },
   aptos_address: {
-    type: String,
-    required: true,
+    type: DataTypes.STRING,
+    allowNull: false,
   },
   private_key: {
-    type: String,
-    required: true,
+    type: DataTypes.TEXT,
+    allowNull: false,
   },
   created_at: {
-    type: Date,
-    default: Date.now,
+    type: DataTypes.DATE,
+    allowNull: false,
+    defaultValue: DataTypes.NOW,
   },
+}, {
+  sequelize,
+  modelName: 'User',
+  tableName: 'users',
+  timestamps: false,
 });
-
-const User = model('User', userSchema);
 
 export default User;

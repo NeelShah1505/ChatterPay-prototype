@@ -8,9 +8,9 @@ const App: React.FC = () => {
   return (
     <Router>
       <Switch>
-        <Route path="/" exact component={Dashboard} />
-        <Route path="/transactions" component={TransactionList} />
+        <Route exact path="/" component={Dashboard} />
         <Route path="/users" component={UserList} />
+        <Route path="/transactions" component={TransactionList} />
       </Switch>
     </Router>
   );
